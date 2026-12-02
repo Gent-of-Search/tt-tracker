@@ -166,6 +166,7 @@ def main():
     counts = defaultdict(int)
     years = set()
     battle_reports = 0
+    battle_reports_40k = 0
     league = defaultdict(int)
     league_reports = defaultdict(int)
     league_list = []
@@ -181,6 +182,8 @@ def main():
         if not is_battle_report(m.group(2), facs):
             continue
         battle_reports += 1
+        if any(INFO[f]["game"] == "40K" for f in facs) or re.search(r"(^|-)(40k|40000)(-|$)", m.group(2).lower()):
+            battle_reports_40k += 1
         is_league = is_league_report(m.group(2))
         if is_league:
             league_reports[year] += 1
@@ -197,7 +200,7 @@ def main():
             out.append({"faction": fac, "game": info["game"], "group": info["group"], "year": y,
                         "mentions": counts.get((fac, y), 0), "league": league.get((fac, y), 0)})
     with open(os.path.join(docs, "factions.json"), "w") as f:
-        json.dump({"updated": date, "battle_reports": battle_reports,
+        json.dump({"updated": date, "battle_reports": battle_reports, "battle_reports_40k": battle_reports_40k,
                    "league_reports": {str(y): league_reports[y] for y in sorted(league_reports)},
                    "rows": out}, f)
 

@@ -155,16 +155,8 @@ td.tot { font-weight: 600; }
   </section>
 
   <section class="section" id="factions">
-    <div class="head"><h2>Faction Coverage</h2><span class="sep"></span><span class="side" id="brCount">In battle reports</span></div>
-    <p class="muted">Counts how often each faction's name appears in battle report URLs, by the year in the URL. Battle reports are posts whose URL names a battle, tactica, highlight, narrative, league or crusade report, plus any other "vs" matchup naming a faction. A "X vs Y" report counts once for each faction. 40K groups follow the Games Workshop store's "Shop by faction" menu.</p>
-    <div class="bar">
-      <label>Game</label>
-      <div class="seg" id="gameSeg">
-        <button data-game="40K" aria-pressed="true">Warhammer 40K</button>
-        <button data-game="The Old World" aria-pressed="false">The Old World</button>
-        <button data-game="Age of Sigmar" aria-pressed="false">Age of Sigmar</button>
-      </div>
-    </div>
+    <div class="head"><h2>Faction Coverage</h2><span class="sep"></span><span class="side" id="brCount">In Warhammer 40K battle reports</span></div>
+    <p class="muted">Counts how often each Warhammer 40K faction's name appears in battle report URLs, by the year in the URL. Battle reports are posts whose URL names a battle, tactica, highlight, narrative, league or crusade report, plus any other "vs" matchup naming a faction. A "X vs Y" report counts once for each faction. 40K groups follow the Games Workshop store's "Shop by faction" menu.</p>
     <div class="cards" id="groupCards"></div>
     <div class="section" id="groupTrendWrap">
       <h3>Mentions by group, year by year</h3>
@@ -333,7 +325,7 @@ td.tot { font-weight: 600; }
 
 
   // ---------- Factions ----------
-  if (fac.battle_reports != null) el('brCount').textContent = `In ${fmt(fac.battle_reports)} battle reports`;
+  if (fac.battle_reports_40k != null) el('brCount').textContent = `In ${fmt(fac.battle_reports_40k)} Warhammer 40K battle reports`;
   const rowsAll = fac.rows;
   const allYears = [...new Set(rowsAll.map((r) => r.year))].sort();
   const years = allYears.filter((y) => y >= 2020);
