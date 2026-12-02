@@ -246,7 +246,7 @@ td.tot { font-weight: 600; }
   };
   const prevPosts = prevSnap ? (prevSnap.by_type.post || 0) : null;
   el('stats').append(
-    card('Total URLs', fmt(last.total), prevSnap ? `${delta(last.total - prevSnap.total)} on the previous week` : 'First snapshot', prevSnap ? (last.total >= prevSnap.total ? 'up' : 'down') : ''),
+    card('No. of battle reports', last.battle_reports != null ? fmt(last.battle_reports) : '—', prevSnap && prevSnap.battle_reports != null ? `${delta(last.battle_reports - prevSnap.battle_reports)} on the previous week` : 'Blog posts with \u201cbattle report\u201d in the URL', prevSnap && prevSnap.battle_reports != null ? (last.battle_reports >= prevSnap.battle_reports ? 'up' : 'down') : ''),
     card('Blog posts', fmt(posts), prevSnap ? `${delta(posts - prevPosts)} on the previous week` : '', prevSnap ? (posts >= prevPosts ? 'up' : 'down') : ''),
     card('Added this week', last.first_run ? '—' : fmt(last.added_count), last.first_run ? 'Needs two snapshots' : `since ${fmtDate(prevSnap.date)}`),
     card('Removed this week', last.first_run ? '—' : fmt(last.removed_count), last.first_run ? 'Needs two snapshots' : `since ${fmtDate(prevSnap.date)}`),
