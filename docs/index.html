@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabletop Tactics sitemap tracker</title>
+<meta name="robots" content="noindex">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+:root {
+  --bg: #faf9f5; --panel: #ffffff; --fg: #1f1e1d; --muted: #6b6a65; --line: #e5e3da; --grid: #eeece4;
+  --ok: #2f7d4f; --bad: #b3412f;
+  --c0: #3b6fb6; --c1: #c2543a; --c2: #c89b2c; --c3: #3f8f6a; --c4: #8a5cb8; --c5: #3aa1b5; --c6: #b5507f; --c7: #7a7a3a;
+  --tip: #ffffff; --shadow: 0 4px 16px rgba(0,0,0,.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1d1c1a; --panel: #262523; --fg: #ecebe6; --muted: #a3a29b; --line: #3a3935; --grid: #302f2c; --tip: #2e2d2a; --shadow: 0 4px 16px rgba(0,0,0,.5);
+    --c0: #6f9be0; --c1: #e0795f; --c2: #e0bb5a; --c3: #6cbf95; --c4: #b38ae0; --c5: #6cc7d9; --c6: #e07ba8; --c7: #b3b366; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 36px; }
+h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 34px; margin: 0 0 6px; line-height: 1.2; }
+h2 { font-size: 20px; margin: 0; font-weight: 600; }
+h3 { font-size: 16px; margin: 0; font-weight: 600; }
+a { color: var(--c0); }
+.lede { font-size: 18px; margin: 8px 0; max-width: 60rem; }
+.muted { color: var(--muted); font-size: 13px; margin: 0; }
+.section { display: flex; flex-direction: column; gap: 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.card .label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.card .big { font-family: Georgia, serif; font-size: 32px; font-variant-numeric: tabular-nums; }
+.card .sub { font-size: 13px; color: var(--muted); }
+.up { color: var(--ok); } .down { color: var(--bad); }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 16px; border-top: 1px solid var(--line); }
+.bar label { font-weight: 600; }
+select, .seg button { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; cursor: pointer; margin-left: -1px; }
+.seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chart { position: relative; width: 100%; min-height: 120px; }
+.chart svg { display: block; overflow: visible; }
+.axis text { fill: var(--muted); font-size: 12px; }
+.grid line { stroke: var(--grid); }
+.rule { stroke: var(--muted); stroke-dasharray: 3 3; }
+.barlabel { fill: var(--fg); font-size: 12px; }
+.barval { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.swl { display: inline-block; width: 16px; border-top: 2px solid; flex: none; }
+.tip { position: absolute; pointer-events: none; background: var(--tip); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 8px; padding: 8px 10px; font-size: 12px; z-index: 2; min-width: 150px; opacity: 0; }
+.tip .h { font-weight: 600; margin-bottom: 4px; }
+.tip .r { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tip .r b { margin-left: auto; padding-left: 14px; font-variant-numeric: tabular-nums; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; }
+th.l, td.l { text-align: left; }
+td.zero { color: var(--muted); }
+td.tot { font-weight: 600; }
+.urls { list-style: none; margin: 0; padding: 0; font-size: 13px; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.urls li { padding: 6px 10px; border-bottom: 1px solid var(--line); word-break: break-all; }
+.urls li:last-child { border-bottom: 0; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.msg { color: var(--muted); padding: 12px 0; }
+footer { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Tabletop Tactics sitemap tracker</h1>
+    <p class="lede" id="lede">Loading…</p>
+    <p class="muted">A snapshot of every URL in <a href="https://tabletoptactics.tv/sitemap_index.xml">tabletoptactics.tv's sitemaps</a>, taken every Sunday by GitHub Actions. <a href="data/latest_urls.csv" download>Download the latest URL list (CSV)</a> · <a href="data/history.json">History (JSON)</a></p>
+  </header>
+
+  <section class="cards" id="stats"></section>
+
+  <section class="section" id="weekly">
+    <h2>Week by week</h2>
+    <p class="muted">Total URLs at each snapshot. Point at the chart to read a week.</p>
+    <div class="chart" id="totalChart"></div>
+    <div class="tablewrap"><table id="histTable"></table></div>
+  </section>
+
+  <section class="section" id="changes">
+    <h2>Changes in the latest snapshot</h2>
+    <div class="two">
+      <div class="section"><h3 id="addedH">Added</h3><ul class="urls" id="added"></ul></div>
+      <div class="section"><h3 id="removedH">Removed</h3><ul class="urls" id="removed"></ul></div>
+    </div>
+  </section>
+
+  <section class="section" id="factions">
+    <h2>Faction coverage in post URLs</h2>
+    <p class="muted">Counts how often each faction's name appears in blog post URLs, by the year in the URL. A "X vs Y" battle report counts once for each faction. 40K groups follow the Games Workshop store's "Shop by faction" menu.</p>
+    <div class="bar">
+      <label>Game</label>
+      <div class="seg" id="gameSeg">
+        <button data-game="40K" aria-pressed="true">Warhammer 40K</button>
+        <button data-game="The Old World" aria-pressed="false">The Old World</button>
+        <button data-game="Age of Sigmar" aria-pressed="false">Age of Sigmar</button>
+      </div>
+    </div>
+    <div class="cards" id="groupCards"></div>
+    <div class="section" id="groupTrendWrap">
+      <h3>Mentions by group, year by year</h3>
+      <div class="chart" id="groupTrend"></div>
+    </div>
+    <div class="bar" id="groupBar">
+      <label for="groupSel">Group</label>
+      <select id="groupSel"></select>
+      <span class="muted">Filters the faction charts and table below.</span>
+    </div>
+    <div class="section">
+      <h3>Mentions by faction, year by year</h3>
+      <p class="muted" id="trendNote"></p>
+      <div class="chart" id="factionTrend"></div>
+    </div>
+    <div class="section">
+      <h3>Total mentions by faction</h3>
+      <div class="chart" id="ranking"></div>
+    </div>
+    <div class="section">
+      <h3>Every faction, year by year</h3>
+      <div class="tablewrap"><table id="facTable"></table></div>
+    </div>
+  </section>
+
+  <footer id="foot"></footer>
+</main>
+
+<script>
+(async function () {
+  const fmt = d3.format(',');
+  const COLORS = [0,1,2,3,4,5,6,7].map((i) => `var(--c${i})`);
+  const col = (i) => COLORS[i % COLORS.length];
+  const GROUPS40K = ['Xenos Armies', 'Armies of Chaos', 'Armies of the Imperium', 'Space Marines'];
+  const fmtDate = (s) => d3.utcFormat('%-d %b %Y')(d3.utcParse('%Y-%m-%d')(s));
+  const el = (id) => document.getElementById(id);
+  const text = (tag, t, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = t; return e; };
+
+  let history, fac;
+  try {
+    [history, fac] = await Promise.all([
+      fetch('data/history.json', { cache: 'no-store' }).then((r) => r.json()),
+      fetch('data/factions.json', { cache: 'no-store' }).then((r) => r.json()),
+    ]);
+  } catch (e) {
+    el('lede').textContent = 'No snapshot yet. The first one appears after the GitHub Action has run.';
+    return;
+  }
+  const last = history[history.length - 1];
+  const prevSnap = history.length > 1 ? history[history.length - 2] : null;
+
+  // ---------- Summary ----------
+  const posts = last.by_type.post || 0;
+  el('lede').textContent = last.first_run
+    ? `${fmt(last.total)} URLs in the sitemaps as of ${fmtDate(last.date)}, ${fmt(posts)} of them blog posts. Changes will show from the next weekly snapshot.`
+    : `${fmt(last.total)} URLs as of ${fmtDate(last.date)}: ${fmt(last.added_count)} added and ${fmt(last.removed_count)} removed since ${fmtDate(prevSnap.date)}.`;
+
+  const delta = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
+  const card = (label, big, sub, cls) => {
+    const c = document.createElement('div'); c.className = 'card';
+    c.append(text('div', label, 'label'), text('div', big, 'big'));
+    if (sub) c.append(text('div', sub, 'sub ' + (cls || '')));
+    return c;
+  };
+  const prevPosts = prevSnap ? (prevSnap.by_type.post || 0) : null;
+  el('stats').append(
+    card('Total URLs', fmt(last.total), prevSnap ? `${delta(last.total - prevSnap.total)} on the previous week` : 'First snapshot', prevSnap ? (last.total >= prevSnap.total ? 'up' : 'down') : ''),
+    card('Blog posts', fmt(posts), prevSnap ? `${delta(posts - prevPosts)} on the previous week` : '', prevSnap ? (posts >= prevPosts ? 'up' : 'down') : ''),
+    card('Added this week', last.first_run ? '—' : fmt(last.added_count), last.first_run ? 'Needs two snapshots' : `since ${fmtDate(prevSnap.date)}`),
+    card('Removed this week', last.first_run ? '—' : fmt(last.removed_count), last.first_run ? 'Needs two snapshots' : `since ${fmtDate(prevSnap.date)}`),
+  );
+
+  // ---------- Line chart helper ----------
+  function lineChart(box, xs, series, opts) {
+    box.replaceChildren();
+    const W = Math.max(280, box.clientWidth || 600), H = opts.height || 280;
+    const m = { l: 48, r: 16, t: 10, b: 28 };
+    const max = d3.max(series, (s) => d3.max(s.values, (d) => d.v)) || 1;
+    const min = opts.zero === false ? d3.min(series, (s) => d3.min(s.values, (d) => d.v)) : 0;
+    const x = d3.scalePoint().domain(xs).range([m.l, W - m.r]).padding(0.2);
+    const y = d3.scaleLinear().domain([min, max]).nice().range([H - m.b, m.t]);
+    const svg = d3.select(box).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', opts.label);
+    svg.append('g').attr('class', 'grid').selectAll('line').data(y.ticks(5)).join('line')
+      .attr('x1', m.l).attr('x2', W - m.r).attr('y1', y).attr('y2', y);
+    const step = Math.ceil(xs.length / Math.max(2, Math.floor((W - m.l) / 70)));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).tickValues(xs.filter((d, i) => i % step === 0)).tickFormat(opts.xFormat || String).tickSize(0).tickPadding(8))
+      .call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`)
+      .call(d3.axisLeft(y).ticks(5).tickFormat((v) => (Number.isInteger(v) ? d3.format('~s')(v) : '')).tickSize(0).tickPadding(8)).call((g) => g.select('.domain').remove());
+    const line = d3.line().x((d) => x(d.x)).y((d) => y(d.v));
+    svg.append('g').selectAll('path').data(series).join('path').attr('fill', 'none').attr('stroke-width', 2)
+      .style('stroke', (s) => s.color).attr('stroke-dasharray', (s) => (s.dashed ? '5 3' : null)).attr('d', (s) => line(s.values));
+    svg.append('g').selectAll('g').data(series).join('g').selectAll('circle')
+      .data((s) => s.values.map((d) => ({ ...d, color: s.color }))).join('circle')
+      .attr('cx', (d) => x(d.x)).attr('cy', (d) => y(d.v)).attr('r', xs.length > 40 ? 0 : 2.5).style('fill', (d) => d.color);
+    const rule = svg.append('line').attr('class', 'rule').attr('y1', m.t).attr('y2', H - m.b).style('opacity', 0);
+    const tip = d3.select(box).append('div').attr('class', 'tip');
+    const show = (ev) => {
+      const [px] = d3.pointer(ev, svg.node());
+      const xv = xs.reduce((a, b) => (Math.abs(x(b) - px) < Math.abs(x(a) - px) ? b : a));
+      rule.attr('x1', x(xv)).attr('x2', x(xv)).style('opacity', 1);
+      const items = series.map((s) => ({ n: s.name, c: s.color, v: (s.values.find((d) => d.x === xv) || { v: 0 }).v })).sort((a, b) => b.v - a.v);
+      tip.selectAll('*').remove();
+      tip.append('div').attr('class', 'h').text((opts.xFormat || String)(xv));
+      const r = tip.selectAll('.r').data(items).join('div').attr('class', 'r');
+      r.append('span').attr('class', 'sw').style('background', (d) => d.c);
+      r.append('span').text((d) => d.n);
+      r.append('b').text((d) => fmt(d.v));
+      const tw = tip.node().offsetWidth;
+      let left = x(xv) + 12; if (left + tw > W) left = x(xv) - tw - 12;
+      tip.style('left', Math.max(0, left) + 'px').style('top', '4px').style('opacity', 1);
+    };
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
+      .attr('fill', 'transparent').style('pointer-events', 'all')
+      .on('pointermove', show).on('pointerdown', show)
+      .on('pointerleave', () => { rule.style('opacity', 0); tip.style('opacity', 0); });
+    if (series.length > 1) {
+      const leg = d3.select(box).append('div').attr('class', 'legend');
+      const li = leg.selectAll('span').data(series).join('span');
+      li.append('span').attr('class', 'swl').style('border-top-color', (s) => s.color).style('border-top-style', (s) => (s.dashed ? 'dashed' : 'solid'));
+      li.append('span').text((s) => s.name);
+    }
+  }
+
+  // ---------- Weekly history ----------
+  function drawWeekly() {
+    const box = el('totalChart');
+    if (history.length < 2) {
+      box.replaceChildren(text('p', 'The chart starts once there are two weekly snapshots.', 'msg'));
+    } else {
+      const xs = history.map((h) => h.date);
+      lineChart(box, xs, [
+        { name: 'All URLs', color: col(0), values: history.map((h) => ({ x: h.date, v: h.total })) },
+        { name: 'Posts', color: col(1), values: history.map((h) => ({ x: h.date, v: h.by_type.post || 0 })) },
+      ], { label: 'Line chart of total URLs and posts at each weekly snapshot.', xFormat: fmtDate, zero: false, height: 240 });
+    }
+  }
+  const types = Object.keys(last.by_type);
+  const ht = el('histTable');
+  const thead = ht.createTHead().insertRow();
+  ['Snapshot', 'Total', ...types, 'Added', 'Removed'].forEach((h, i) => { const th = document.createElement('th'); th.textContent = h; if (i === 0) th.className = 'l'; thead.append(th); });
+  const hb = ht.createTBody();
+  [...history].reverse().forEach((h) => {
+    const tr = hb.insertRow();
+    const cells = [fmtDate(h.date), fmt(h.total), ...types.map((t) => fmt(h.by_type[t] || 0)), h.first_run ? '—' : fmt(h.added_count), h.first_run ? '—' : fmt(h.removed_count)];
+    cells.forEach((c, i) => { const td = tr.insertCell(); td.textContent = c; if (i === 0) td.className = 'l'; });
+  });
+
+  // ---------- Added / removed lists ----------
+  const list = (id, urls, emptyMsg) => {
+    const ul = el(id); ul.replaceChildren();
+    if (!urls.length) { ul.append(text('li', emptyMsg)); return; }
+    urls.forEach((u) => {
+      const li = document.createElement('li');
+      if (/^https?:\/\//.test(u)) { const a = document.createElement('a'); a.href = u; a.textContent = u.replace(/^https?:\/\/tabletoptactics\.tv/, ''); a.target = '_blank'; a.rel = 'noopener'; li.append(a); }
+      else li.textContent = u;
+      ul.append(li);
+    });
+  };
+  el('addedH').textContent = `Added (${last.first_run ? '—' : fmt(last.added_count)})`;
+  el('removedH').textContent = `Removed (${last.first_run ? '—' : fmt(last.removed_count)})`;
+  const firstMsg = 'Appears from the second weekly snapshot.';
+  list('added', last.added, last.first_run ? firstMsg : 'No new URLs this week.');
+  list('removed', last.removed, last.first_run ? firstMsg : 'No URLs removed this week.');
+
+  // ---------- Factions ----------
+  const rowsAll = fac.rows;
+  const allYears = [...new Set(rowsAll.map((r) => r.year))].sort();
+  const years = allYears.filter((y) => y >= 2020);
+  const early = allYears.filter((y) => y < 2020);
+  const state = { game: '40K', group: '' };
+
+  function gameRows() {
+    return rowsAll.filter((r) => (state.game === 'The Old World' ? r.game.startsWith('The Old World') : r.game === state.game));
+  }
+  function groupsFor(rows) {
+    return state.game === '40K' ? GROUPS40K : [...new Set(rows.map((r) => r.group))];
+  }
+  const totalsBy = (rows, key) => d3.rollups(rows, (v) => d3.sum(v, (d) => d.mentions), (d) => d[key]).sort((a, b) => b[1] - a[1]);
+
+  function drawFactions() {
+    const rows = gameRows();
+    const groups = groupsFor(rows);
+    const gcol = (g) => col(Math.max(0, groups.indexOf(g)));
+    const is40k = state.game === '40K';
+
+    // group cards + trend (40K only)
+    el('groupCards').hidden = !is40k; el('groupTrendWrap').hidden = !is40k; el('groupBar').hidden = !is40k;
+    if (is40k) {
+      const gt = new Map(totalsBy(rows, 'group'));
+      const all = d3.sum([...gt.values()]);
+      el('groupCards').replaceChildren(...groups.map((g, i) => {
+        const c = document.createElement('div'); c.className = 'card';
+        const lab = document.createElement('div'); lab.className = 'label';
+        const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = col(i);
+        lab.append(sw, document.createTextNode(g));
+        c.append(lab, text('div', fmt(gt.get(g) || 0), 'big'), text('div', `${Math.round(((gt.get(g) || 0) / (all || 1)) * 100)}% of 40K mentions`, 'sub'));
+        return c;
+      }));
+      lineChart(el('groupTrend'), years, groups.map((g, i) => ({
+        name: g, color: col(i),
+        values: years.map((y) => ({ x: y, v: d3.sum(rows.filter((r) => r.group === g && r.year === y), (r) => r.mentions) })),
+      })), { label: 'Line chart of 40K faction mentions per year for each store group.' });
+      const sel = el('groupSel');
+      if (!sel.options.length) {
+        sel.append(new Option('All groups', ''), ...GROUPS40K.map((g) => new Option(g, g)));
+        sel.onchange = () => { state.group = sel.value; drawFactionDetail(); };
+      }
+      sel.value = state.group;
+    }
+    drawFactionDetail();
+  }
+
+  function drawFactionDetail() {
+    const rowsGame = gameRows();
+    const groups = groupsFor(rowsGame);
+    const gcol = (g) => col(Math.max(0, groups.indexOf(g)));
+    const rows = state.game === '40K' && state.group ? rowsGame.filter((r) => r.group === state.group) : rowsGame;
+    const totals = totalsBy(rows, 'faction').filter((d) => d[1] > 0);
+    const groupOf = new Map(rows.map((r) => [r.faction, r.group]));
+    const showAll = state.game === '40K' && state.group;
+    const names = showAll ? totals.map((d) => d[0]) : totals.slice(0, 8).map((d) => d[0]);
+    el('trendNote').textContent = showAll ? `Every faction in ${state.group}. Dashed lines repeat a colour used earlier.` : 'The eight most-mentioned factions.' + (state.game === '40K' ? ' Pick a group to see every faction in it.' : '');
+
+    if (!totals.length) { el('factionTrend').replaceChildren(text('p', 'No mentions yet.', 'msg')); }
+    else lineChart(el('factionTrend'), years, names.map((f, i) => ({
+      name: f, color: col(i), dashed: i >= COLORS.length,
+      values: years.map((y) => ({ x: y, v: d3.sum(rows.filter((r) => r.faction === f && r.year === y), (r) => r.mentions) })),
+    })), { label: 'Line chart of mentions per year by faction.' });
+
+    // ranking
+    const box = el('ranking'); box.replaceChildren();
+    if (totals.length) {
+      const W = Math.max(280, box.clientWidth || 600), bh = 22, gap = 4;
+      const H = 8 + totals.length * (bh + gap);
+      const svg = d3.select(box).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Horizontal bar chart of total mentions by faction.');
+      const probe = svg.append('g');
+      const lw = d3.max(totals, (d) => { const t = probe.append('text').attr('class', 'barlabel').text(d[0]); const w = t.node().getComputedTextLength(); t.remove(); return w; }) || 100;
+      probe.remove();
+      const ml = Math.min(lw + 12, W * 0.45), mr = 44;
+      const x = d3.scaleLinear().domain([0, totals[0][1]]).range([0, W - ml - mr]);
+      const g = svg.selectAll('g.row').data(totals).join('g').attr('transform', (d, i) => `translate(0,${4 + i * (bh + gap)})`);
+      g.append('text').attr('class', 'barlabel').attr('x', ml - 8).attr('y', bh / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text((d) => d[0]);
+      g.append('rect').attr('x', ml).attr('height', bh).attr('rx', 2).attr('width', (d) => Math.max(1, x(d[1]))).style('fill', (d) => gcol(groupOf.get(d[0])));
+      g.append('text').attr('class', 'barval').attr('x', (d) => ml + x(d[1]) + 6).attr('y', bh / 2).attr('dy', '0.35em').text((d) => fmt(d[1]));
+      if (groups.length > 1 && !state.group) {
+        const leg = d3.select(box).append('div').attr('class', 'legend');
+        const li = leg.selectAll('span').data(groups).join('span');
+        li.append('span').attr('class', 'sw').style('background', (d) => gcol(d));
+        li.append('span').text((d) => d);
+      }
+    }
+
+    // table
+    const t = el('facTable'); t.replaceChildren();
+    const cols = ['Faction', 'Group', ...(early.length ? [`${early[0]}–${String(early[early.length - 1]).slice(2)}`] : []), ...years.map(String), 'Total'];
+    const hr = t.createTHead().insertRow();
+    cols.forEach((c, i) => { const th = document.createElement('th'); th.textContent = c; if (i < 2) th.className = 'l'; hr.append(th); });
+    const tb = t.createTBody();
+    totals.forEach(([f, tot]) => {
+      const tr = tb.insertRow();
+      const fr = rows.filter((r) => r.faction === f);
+      const vals = [...(early.length ? [d3.sum(fr.filter((r) => r.year < 2020), (r) => r.mentions)] : []), ...years.map((y) => d3.sum(fr.filter((r) => r.year === y), (r) => r.mentions))];
+      [f, groupOf.get(f)].forEach((v) => { const td = tr.insertCell(); td.textContent = v; td.className = 'l'; });
+      vals.forEach((v) => { const td = tr.insertCell(); td.textContent = fmt(v); if (!v) td.className = 'zero'; });
+      const td = tr.insertCell(); td.textContent = fmt(tot); td.className = 'tot';
+    });
+  }
+
+  document.querySelectorAll('#gameSeg button').forEach((b) => b.addEventListener('click', () => {
+    state.game = b.dataset.game; state.group = '';
+    document.querySelectorAll('#gameSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    drawFactions();
+  }));
+
+  el('foot').textContent = `Last snapshot ${fmtDate(last.date)} · ${history.length} snapshot${history.length === 1 ? '' : 's'} so far · Faction data updated ${fmtDate(fac.updated)}`;
+
+  const drawAll = () => { drawWeekly(); drawFactions(); };
+  drawAll();
+  let w = window.innerWidth;
+  window.addEventListener('resize', () => { if (window.innerWidth !== w) { w = window.innerWidth; drawAll(); } });
+})();
+</script>
+</body>
+</html>

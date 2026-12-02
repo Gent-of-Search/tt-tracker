@@ -1,0 +1,45 @@
+name: Weekly sitemap snapshot
+
+on:
+  schedule:
+    - cron: "0 18 * * 0"   # every Sunday at 18:00 UTC
+  workflow_dispatch: {}     # "Run workflow" button in the Actions tab
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - ".github/workflows/weekly.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download sitemaps and update data
+        run: python scripts/track.py
+
+      - name: Commit results
+        run: |
+          git config user.name "tt-tracker bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data docs/data
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Sitemap snapshot $(date -u +%Y-%m-%d)"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
