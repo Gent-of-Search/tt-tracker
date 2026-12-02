@@ -5,7 +5,7 @@ Downloads the sitemap index and every sitemap in it, then writes:
   data/urls/<date>.csv           every URL that week
   docs/data/latest_urls.csv      same, for the dashboard's download link
   docs/data/history.json         one entry per run, with URLs added/removed
-  docs/data/factions.json        faction mentions in post URLs, by year
+  docs/data/factions.json        faction mentions in battle report URLs, by year
 
 Usage: python scripts/track.py [--source DIR] [--date YYYY-MM-DD]
   --source reads saved XML files from DIR instead of the web (for testing).
@@ -57,6 +57,20 @@ def locs(xml_bytes, tag):
         if loc is not None and loc.text:
             out.append((loc.text.strip(), (lm.text or "").strip() if lm is not None else ""))
     return out
+
+
+REPORT_RX = re.compile(r"(battle|tactica|highlight|narrative|league|crusade)-reports?(-|$)")
+VS_RX = re.compile(r"(^|-)(vs|versus)(-|$)")
+
+
+def is_battle_report(slug, factions):
+    """A battle report is a post whose slug names a report format (battle,
+    tactica, highlight, narrative, league or crusade report), or a "vs" matchup
+    that names at least one faction. Backstage episodes are excluded."""
+    s = slug.lower()
+    if "backstage" in s:
+        return False
+    return bool(REPORT_RX.search(s)) or (bool(VS_RX.search(s)) and bool(factions))
 
 
 def content_type(sitemap_name):
@@ -139,9 +153,10 @@ def main():
     with open(hist_path, "w") as f:
         json.dump(history, f, indent=1)
 
-    # 4. Faction mentions in post URLs, by publish year
+    # 4. Faction mentions in battle report URLs, by publish year
     counts = defaultdict(int)
     years = set()
+    battle_reports = 0
     for r in rows:
         if r["content_type"] != "post":
             continue
@@ -150,7 +165,11 @@ def main():
             continue
         year = int(m.group(1))
         years.add(year)
-        for fac in match_factions(m.group(2)):
+        facs = match_factions(m.group(2))
+        if not is_battle_report(m.group(2), facs):
+            continue
+        battle_reports += 1
+        for fac in facs:
             counts[(fac, year)] += 1
     out = []
     for fac, info in INFO.items():
@@ -158,11 +177,12 @@ def main():
             out.append({"faction": fac, "game": info["game"], "group": info["group"], "year": y,
                         "mentions": counts.get((fac, y), 0)})
     with open(os.path.join(docs, "factions.json"), "w") as f:
-        json.dump({"updated": date, "rows": out}, f)
+        json.dump({"updated": date, "battle_reports": battle_reports, "rows": out}, f)
 
     total40k = sum(v for (fac, _), v in counts.items() if INFO[fac]["game"] == "40K")
     print(f"{date}: {len(rows)} URLs from {len(sitemaps)} sitemaps; "
-          f"+{len(added)} / -{len(removed)} since last run; 40K faction mentions {total40k}")
+          f"+{len(added)} / -{len(removed)} since last run; {battle_reports} battle reports; "
+          f"40K faction mentions {total40k}")
 
 
 if __name__ == "__main__":

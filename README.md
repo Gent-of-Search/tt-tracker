@@ -10,7 +10,7 @@ Every Sunday at 18:00 UTC a GitHub Action runs `scripts/track.py`, which:
 2. Saves raw copies to `data/raw/<date>/`.
 3. Writes every URL to `data/urls/<date>.csv` and `docs/data/latest_urls.csv`. The columns are url, lastmod, sitemap and content_type.
 4. Compares the URLs with the previous snapshot and records what was added and removed in `docs/data/history.json`.
-5. Counts faction names in blog post URLs by year and writes the counts to `docs/data/factions.json`. The rules are in `scripts/factions.py`.
+5. Counts faction names in battle report URLs by year and writes the counts to `docs/data/factions.json`. The faction rules are in `scripts/factions.py`.
 
 The Action then commits the results. The dashboard at `docs/index.html` reads those files.
 
@@ -33,6 +33,7 @@ python scripts/track.py --source DIR # reads saved XML files from DIR instead
 
 ## Faction counting
 
+- Only battle reports are counted. A battle report is a post whose slug names a battle, tactica, highlight, narrative, league or crusade report, or any other "vs" matchup that names at least one faction. Backstage episodes are excluded. See `is_battle_report` in `scripts/track.py`.
 - A post URL counts once for each faction its slug names, so a "X vs Y" battle report counts for both.
 - The year comes from the `/YYYY/MM/DD/` part of the URL.
 - More specific names are matched first, and the matched text is removed, so "chaos-space-marines" is not also counted as "space-marines".
