@@ -128,7 +128,6 @@ def main():
     history.append({
         "date": date,
         "total": len(rows),
-        "battle_reports": sum(1 for r in rows if r["content_type"] == "post" and "battle-report" in r["url"].lower()),
         "by_type": dict(Counter(r["content_type"] for r in rows).most_common()),
         "first_run": prev_urls is None,
         "added_count": len(added),
