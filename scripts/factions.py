@@ -52,7 +52,7 @@ FACTIONS = [
     ("Leagues of Votann", "40K", XENOS, r"votann"),
     ("Necrons", "40K", XENOS, r"necrons?"),
     ("Tyranids", "40K", XENOS, r"tyranids?"),
-    ("T'au Empire", "40K", XENOS, r"-t-?au-|tau-empire"),
+    ("T'au Empire", "40K", XENOS, r"-t-?au-empire|tau-empire|-t-?au-"),
     ("Drukhari", "40K", XENOS, r"drukhari|dark-eldar"),
     ("Harlequins", "40K", XENOS, r"harlequins?"),
     ("Ynnari", "40K", XENOS, r"ynnari"),
