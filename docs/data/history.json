@@ -1,0 +1,23 @@
+[
+ {
+  "date": "2026-12-02",
+  "total": 2160,
+  "by_type": {
+   "post": 1916,
+   "page": 117,
+   "product": 49,
+   "category": 35,
+   "vlogger_serie": 12,
+   "product_cat": 10,
+   "author": 9,
+   "vlogger_seriescategory": 8,
+   "post_tag": 3,
+   "product_tag": 1
+  },
+  "first_run": true,
+  "added_count": 0,
+  "removed_count": 0,
+  "added": [],
+  "removed": []
+ }
+]
