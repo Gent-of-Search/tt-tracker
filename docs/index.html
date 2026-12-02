@@ -191,8 +191,27 @@ td.tot { font-weight: 600; }
   </section>
   <section class="section" id="league">
     <div class="head"><h2>League Reports</h2><span class="sep"></span><span class="side" id="leagueCount">Faction mentions</span></div>
-    <p class="muted">Faction mentions in League report URLs, by year. A League game counts once for each faction in it. Factions are listed by total League mentions.</p>
-    <div class="tablewrap"><table id="leagueTable"></table></div>
+    <p class="muted">League games from the URLs of League reports, semi-finals and finals. A League game counts once for each faction in it.</p>
+    <div class="two">
+      <div class="section"><h3>League reports per year</h3><div class="chart" id="leagueYears"></div></div>
+      <div class="section"><h3>League mentions by group, year by year</h3><div class="chart" id="leagueGroups"></div></div>
+    </div>
+    <div class="section">
+      <h3>Faction mentions by year</h3>
+      <p class="muted">Factions are listed by total League mentions.</p>
+      <div class="tablewrap"><table id="leagueTable"></table></div>
+    </div>
+    <div class="section">
+      <h3>Every League report</h3>
+      <div class="bar">
+        <label for="leagueFac">Faction</label>
+        <select id="leagueFac"><option value="">All factions</option></select>
+        <label for="leagueYear">Year</label>
+        <select id="leagueYear"><option value="">All years</option></select>
+        <span class="muted" id="leagueShown"></span>
+      </div>
+      <div class="tablewrap" style="max-height:520px;overflow:auto"><table id="leagueList"></table></div>
+    </div>
   </section>
 </main>
 
@@ -451,8 +470,64 @@ td.tot { font-weight: 600; }
     [['League reports', 'l'], ['', 'l'], ...lyears.map((y) => [fmt(lr[y] || 0), 'tot']), [fmt(total), 'tot']].forEach(([v, c]) => { const td = ft.insertCell(); td.textContent = v; td.className = c; });
   }
 
+  // ---------- League history ----------
+  let leagueList = [];
+  try { leagueList = (await fetch('data/league_reports.json', { cache: 'no-store' }).then((r) => r.json())).reports || []; } catch (e) { leagueList = []; }
+
+  function barChart(box, data, label) {
+    box.replaceChildren();
+    if (!data.length) { box.append(text('p', 'No League reports yet.', 'msg')); return; }
+    const W = Math.max(240, (box.clientWidth || 500) - 30), H = 240, m = { l: 36, r: 8, t: 18, b: 28 };
+    const x = d3.scaleBand().domain(data.map((d) => d.k)).range([m.l, W - m.r]).padding(0.25);
+    const y = d3.scaleLinear().domain([0, d3.max(data, (d) => d.v) || 1]).nice().range([H - m.b, m.t]);
+    const svg = d3.select(box).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', label);
+    svg.append('g').attr('class', 'grid').selectAll('line').data(y.ticks(4)).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y).attr('y2', y);
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickSize(0).tickPadding(8)).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat((v) => (Number.isInteger(v) ? v : '')).tickSize(0).tickPadding(8)).call((g) => g.select('.domain').remove());
+    svg.append('g').selectAll('rect').data(data).join('rect').attr('x', (d) => x(d.k)).attr('width', x.bandwidth()).attr('y', (d) => y(d.v)).attr('height', (d) => y(0) - y(d.v)).style('fill', col(0));
+    svg.append('g').selectAll('text').data(data).join('text').attr('class', 'barval').attr('text-anchor', 'middle').attr('x', (d) => x(d.k) + x.bandwidth() / 2).attr('y', (d) => y(d.v) - 5).text((d) => fmt(d.v));
+  }
+
+  function drawLeagueCharts() {
+    const lr = fac.league_reports || {};
+    const ys = Object.keys(lr).map(Number).sort();
+    barChart(el('leagueYears'), ys.map((y) => ({ k: String(y), v: lr[y] })), 'Bar chart of League reports per year.');
+    const box = el('leagueGroups');
+    if (!ys.length) { box.replaceChildren(text('p', 'No League reports yet.', 'msg')); return; }
+    const rows = fac.rows.filter((r) => r.game === '40K');
+    lineChart(box, ys, GROUPS40K.map((g, i) => ({
+      name: g, color: col(i),
+      values: ys.map((y) => ({ x: y, v: d3.sum(rows.filter((r) => r.group === g && r.year === y), (r) => r.league || 0) })),
+    })), { label: 'Line chart of League mentions per year for each 40K group.', height: 240 });
+  }
+
+  const titleOf = (slug) => slug.replace(/-/g, ' ').replace(/\b(\d+)pts\b/g, '$1pts').replace(/\bvs\b/g, 'vs').replace(/\b([a-z])/g, (c) => c.toUpperCase()).replace(/\bVs\b/g, 'vs').replace(/\b40k\b/i, '40K');
+  function drawLeagueList() {
+    const fsel = el('leagueFac'), ysel = el('leagueYear');
+    if (fsel.options.length === 1) {
+      [...new Set(leagueList.flatMap((r) => r.factions))].sort().forEach((f) => fsel.append(new Option(f, f)));
+      [...new Set(leagueList.map((r) => r.date.slice(0, 4)))].sort().reverse().forEach((y) => ysel.append(new Option(y, y)));
+      fsel.onchange = ysel.onchange = drawLeagueList;
+    }
+    const list = leagueList.filter((r) => (!fsel.value || r.factions.includes(fsel.value)) && (!ysel.value || r.date.startsWith(ysel.value)));
+    el('leagueShown').textContent = `${fmt(list.length)} of ${fmt(leagueList.length)} reports`;
+    const t = el('leagueList'); t.replaceChildren();
+    const hr = t.createTHead().insertRow();
+    ['Date', 'League report', 'Factions'].forEach((c) => { const th = document.createElement('th'); th.textContent = c; th.className = 'l'; hr.append(th); });
+    const tb = t.createTBody();
+    if (!list.length) { const td = tb.insertRow().insertCell(); td.colSpan = 3; td.className = 'l'; td.textContent = 'No League reports match.'; return; }
+    list.forEach((r) => {
+      const tr = tb.insertRow();
+      const d = tr.insertCell(); d.className = 'l'; d.textContent = fmtDate(r.date);
+      const c = tr.insertCell(); c.className = 'l'; c.style.whiteSpace = 'normal';
+      if (/^https:\/\/tabletoptactics\.tv\//.test(r.url)) { const a = document.createElement('a'); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = titleOf(r.slug); c.append(a); } else c.textContent = titleOf(r.slug);
+      const f = tr.insertCell(); f.className = 'l'; f.style.whiteSpace = 'normal'; f.textContent = r.factions.length ? r.factions.join(', ') : '—';
+    });
+  }
+
   drawLeague();
-  const drawAll = () => { drawFactions(); };
+  drawLeagueList();
+  const drawAll = () => { drawFactions(); drawLeagueCharts(); };
   drawAll();
   let w = window.innerWidth;
   window.addEventListener('resize', () => { if (window.innerWidth !== w) { w = window.innerWidth; drawAll(); } });

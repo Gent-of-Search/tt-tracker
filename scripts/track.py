@@ -6,6 +6,7 @@ Downloads the sitemap index and every sitemap in it, then writes:
   docs/data/latest_urls.csv      same, for the dashboard's download link
   docs/data/history.json         one entry per run, with URLs added/removed
   docs/data/factions.json        faction mentions in battle report URLs, by year
+  docs/data/league_reports.json  every League report: date, URL, factions
 
 Usage: python scripts/track.py [--source DIR] [--date YYYY-MM-DD]
   --source reads saved XML files from DIR instead of the web (for testing).
@@ -71,6 +72,14 @@ def is_battle_report(slug, factions):
     if "backstage" in s:
         return False
     return bool(REPORT_RX.search(s)) or (bool(VS_RX.search(s)) and bool(factions))
+
+
+LEAGUE_RX = re.compile(r"(^|-)league(-|$)")
+
+
+def is_league_report(slug):
+    """A League game: the slug has the word "league" (not "leagues-of-votann")."""
+    return bool(LEAGUE_RX.search(slug.lower().replace("leagues-of-votann", "")))
 
 
 def content_type(sitemap_name):
@@ -159,6 +168,7 @@ def main():
     battle_reports = 0
     league = defaultdict(int)
     league_reports = defaultdict(int)
+    league_list = []
     for r in rows:
         if r["content_type"] != "post":
             continue
@@ -171,9 +181,12 @@ def main():
         if not is_battle_report(m.group(2), facs):
             continue
         battle_reports += 1
-        is_league = "league" in m.group(2).lower()
+        is_league = is_league_report(m.group(2))
         if is_league:
             league_reports[year] += 1
+            d = re.search(r"\.tv/(\d{4}/\d{2}/\d{2})/", r["url"]).group(1).replace("/", "-")
+            league_list.append({"date": d, "url": r["url"], "slug": m.group(2), "factions": facs,
+                                "groups": sorted({INFO[f]["group"] for f in facs})})
         for fac in facs:
             counts[(fac, year)] += 1
             if is_league:
@@ -187,6 +200,10 @@ def main():
         json.dump({"updated": date, "battle_reports": battle_reports,
                    "league_reports": {str(y): league_reports[y] for y in sorted(league_reports)},
                    "rows": out}, f)
+
+    league_list.sort(key=lambda x: (x["date"], x["url"]), reverse=True)
+    with open(os.path.join(docs, "league_reports.json"), "w") as f:
+        json.dump({"updated": date, "reports": league_list}, f, indent=1)
 
     total40k = sum(v for (fac, _), v in counts.items() if INFO[fac]["game"] == "40K")
     print(f"{date}: {len(rows)} URLs from {len(sitemaps)} sitemaps; "
