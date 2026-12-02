@@ -157,6 +157,8 @@ def main():
     counts = defaultdict(int)
     years = set()
     battle_reports = 0
+    league = defaultdict(int)
+    league_reports = defaultdict(int)
     for r in rows:
         if r["content_type"] != "post":
             continue
@@ -169,15 +171,22 @@ def main():
         if not is_battle_report(m.group(2), facs):
             continue
         battle_reports += 1
+        is_league = "league" in m.group(2).lower()
+        if is_league:
+            league_reports[year] += 1
         for fac in facs:
             counts[(fac, year)] += 1
+            if is_league:
+                league[(fac, year)] += 1
     out = []
     for fac, info in INFO.items():
         for y in sorted(years):
             out.append({"faction": fac, "game": info["game"], "group": info["group"], "year": y,
-                        "mentions": counts.get((fac, y), 0)})
+                        "mentions": counts.get((fac, y), 0), "league": league.get((fac, y), 0)})
     with open(os.path.join(docs, "factions.json"), "w") as f:
-        json.dump({"updated": date, "battle_reports": battle_reports, "rows": out}, f)
+        json.dump({"updated": date, "battle_reports": battle_reports,
+                   "league_reports": {str(y): league_reports[y] for y in sorted(league_reports)},
+                   "rows": out}, f)
 
     total40k = sum(v for (fac, _), v in counts.items() if INFO[fac]["game"] == "40K")
     print(f"{date}: {len(rows)} URLs from {len(sitemaps)} sitemaps; "
