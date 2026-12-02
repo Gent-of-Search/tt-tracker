@@ -138,8 +138,6 @@ td.tot { font-weight: 600; }
 
 <nav class="nav" aria-label="Sections"><div class="in">
   <a href="#overview">Overview</a>
-  <a href="#weekly">Week by week</a>
-  <a href="#changes">Changes</a>
   <a href="#factions">Factions</a>
   <a href="data/latest_urls.csv" download>Download CSV</a>
 </div></nav>
@@ -154,21 +152,6 @@ td.tot { font-weight: 600; }
   <section class="section" id="overview">
     <div class="head"><h2>Overview</h2><span class="sep"></span><span class="side" id="asof"></span></div>
     <div class="cards" id="stats"></div>
-  </section>
-
-  <section class="section" id="weekly">
-    <div class="head"><h2>Week by Week</h2><span class="sep"></span><a href="data/history.json">History (JSON)</a></div>
-    <p class="muted">Total URLs and blog posts at each weekly snapshot. Point at the chart to read a week.</p>
-    <div class="chart" id="totalChart"></div>
-    <div class="tablewrap"><table id="histTable"></table></div>
-  </section>
-
-  <section class="section" id="changes">
-    <div class="head"><h2>Latest Changes</h2><span class="sep"></span><span class="side">Since the previous snapshot</span></div>
-    <div class="two">
-      <div class="section"><h3 id="addedH">Added</h3><ul class="urls" id="added"></ul></div>
-      <div class="section"><h3 id="removedH">Removed</h3><ul class="urls" id="removed"></ul></div>
-    </div>
   </section>
 
   <section class="section" id="factions">
@@ -328,47 +311,6 @@ td.tot { font-weight: 600; }
     }
   }
 
-  // ---------- Weekly history ----------
-  function drawWeekly() {
-    const box = el('totalChart');
-    if (history.length < 2) {
-      box.replaceChildren(text('p', 'The chart starts once there are two weekly snapshots.', 'msg'));
-    } else {
-      const xs = history.map((h) => h.date);
-      lineChart(box, xs, [
-        { name: 'All URLs', color: col(0), values: history.map((h) => ({ x: h.date, v: h.total })) },
-        { name: 'Posts', color: col(1), values: history.map((h) => ({ x: h.date, v: h.by_type.post || 0 })) },
-      ], { label: 'Line chart of total URLs and posts at each weekly snapshot.', xFormat: fmtDate, zero: false, height: 240 });
-    }
-  }
-  const main = [['post', 'Posts'], ['page', 'Pages'], ['product', 'Products']];
-  const other = (h) => h.total - d3.sum(main, ([t]) => h.by_type[t] || 0);
-  const ht = el('histTable');
-  const thead = ht.createTHead().insertRow();
-  ['Snapshot', 'Total', ...main.map((m) => m[1]), 'Other', 'Added', 'Removed'].forEach((h, i) => { const th = document.createElement('th'); th.textContent = h; if (i === 0) th.className = 'l'; thead.append(th); });
-  const hb = ht.createTBody();
-  [...history].reverse().forEach((h) => {
-    const tr = hb.insertRow();
-    const cells = [fmtDate(h.date), fmt(h.total), ...main.map(([t]) => fmt(h.by_type[t] || 0)), fmt(other(h)), h.first_run ? '—' : fmt(h.added_count), h.first_run ? '—' : fmt(h.removed_count)];
-    cells.forEach((c, i) => { const td = tr.insertCell(); td.textContent = c; if (i === 0) td.className = 'l'; });
-  });
-
-  // ---------- Added / removed lists ----------
-  const list = (id, urls, emptyMsg) => {
-    const ul = el(id); ul.replaceChildren();
-    if (!urls.length) { ul.append(text('li', emptyMsg)); return; }
-    urls.forEach((u) => {
-      const li = document.createElement('li');
-      if (/^https?:\/\//.test(u)) { const a = document.createElement('a'); a.href = u; a.textContent = u.replace(/^https?:\/\/tabletoptactics\.tv/, ''); a.target = '_blank'; a.rel = 'noopener'; li.append(a); }
-      else li.textContent = u;
-      ul.append(li);
-    });
-  };
-  el('addedH').textContent = `Added (${last.first_run ? '—' : fmt(last.added_count)})`;
-  el('removedH').textContent = `Removed (${last.first_run ? '—' : fmt(last.removed_count)})`;
-  const firstMsg = 'Appears from the second weekly snapshot.';
-  list('added', last.added, last.first_run ? firstMsg : 'No new URLs this week.');
-  list('removed', last.removed, last.first_run ? firstMsg : 'No URLs removed this week.');
 
   // ---------- Factions ----------
   const rowsAll = fac.rows;
@@ -482,7 +424,7 @@ td.tot { font-weight: 600; }
 
   el('foot').textContent = `Last snapshot ${fmtDate(last.date)} · ${history.length} snapshot${history.length === 1 ? '' : 's'} so far · Faction data updated ${fmtDate(fac.updated)}`;
 
-  const drawAll = () => { drawWeekly(); drawFactions(); };
+  const drawAll = () => { drawFactions(); };
   drawAll();
   let w = window.innerWidth;
   window.addEventListener('resize', () => { if (window.innerWidth !== w) { w = window.innerWidth; drawAll(); } });
