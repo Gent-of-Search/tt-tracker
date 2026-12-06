@@ -19,5 +19,30 @@
   "removed_count": 0,
   "added": [],
   "removed": []
+ },
+ {
+  "date": "2026-12-06",
+  "total": 2163,
+  "by_type": {
+   "post": 1919,
+   "page": 117,
+   "product": 49,
+   "category": 35,
+   "vlogger_serie": 12,
+   "product_cat": 10,
+   "author": 9,
+   "vlogger_seriescategory": 8,
+   "post_tag": 3,
+   "product_tag": 1
+  },
+  "first_run": false,
+  "added_count": 3,
+  "removed_count": 0,
+  "added": [
+   "https://tabletoptactics.tv/2026/12/02/from-narrative-to-competitive-the-evolution-of-40k/",
+   "https://tabletoptactics.tv/2026/12/03/tyranids-vs-chaos-knights-warhammer-40k-battle-report/",
+   "https://tabletoptactics.tv/2026/12/05/vampire-counts-vs-empire-of-man-warhammer-the-old-world-battle-report/"
+  ],
+  "removed": []
  }
 ]
